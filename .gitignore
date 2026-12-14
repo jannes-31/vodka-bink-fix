@@ -1,0 +1,4 @@
+/build/
+/dist/
+# vodka's cached copy of the game's Bink DLL, used by tests/run.sh: part of the game, never commit it
+larp-image-*.dll
