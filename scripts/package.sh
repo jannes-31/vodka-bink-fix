@@ -4,7 +4,8 @@
 #   vodka-bink-fix-v<version>.zip   (the DLL and the license)
 #   SHA256SUMS.txt
 #   notes.md                        (release notes from CHANGELOG.md)
-# The zip has fixed timestamps and permissions, so it is the same every time.
+# The zip has fixed timestamps and permissions and is not compressed, so it is
+# the same every time, on any system.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -20,9 +21,9 @@ import sys, zipfile
 def add(z, name, path):
     info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
     info.external_attr = 0o644 << 16
-    info.compress_type = zipfile.ZIP_DEFLATED
+    info.compress_type = zipfile.ZIP_STORED  # no compression: the same bytes with any zlib
     with open(path, "rb") as f:
-        z.writestr(info, f.read(), compresslevel=9)
+        z.writestr(info, f.read())
 with zipfile.ZipFile("dist/" + sys.argv[1], "w") as z:
     add(z, "vodka-bink-fix.dll", "build/vodka-bink-fix.dll")
     add(z, "LICENSE.txt", "LICENSE")
