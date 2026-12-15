@@ -76,3 +76,5 @@ Our guess is that the game hands the block back while Bink's decoder thread is s
 ## License
 
 [MIT](LICENSE). Not affiliated with vodka, Rockstar Games or RAD Game Tools. This repository contains no game code.
+
+Maintained by [jannes-31](https://github.com/jannes-31).
