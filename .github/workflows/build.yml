@@ -36,8 +36,13 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Publishes a release for the version in src/vodka-bink-fix.c (FIX_VERSION)
+  # when it has none yet: on a push to main (the release's tag is created at
+  # the commit that was built) or on a pushed v* tag that matches it.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -47,28 +52,48 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Is there a release for this version yet?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^#define FIX_VERSION "\(.*\)"$/\1/p' src/vodka-bink-fix.c)
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "The tag $GITHUB_REF_NAME does not match the version in the source ($version)." >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install mingw-w64
+        if: steps.check.outputs.exists == 'false'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
 
       - name: Build and package
+        if: steps.check.outputs.exists == 'false'
         run: |
           ./build.sh
           scripts/package.sh
 
-      - name: Check that the tag matches the version in the source
-        run: test -f "dist/vodka-bink-fix-${GITHUB_REF_NAME}.zip"
-
       - name: Publish the release
+        if: steps.check.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.check.outputs.tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --title "vodka-bink-fix $GITHUB_REF_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "vodka-bink-fix $TAG" \
             --notes-file dist/notes.md \
-            "dist/vodka-bink-fix-${GITHUB_REF_NAME}.zip" \
+            "dist/vodka-bink-fix-$TAG.zip" \
             dist/vodka-bink-fix.dll \
             dist/SHA256SUMS.txt
